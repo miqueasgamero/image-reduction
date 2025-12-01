@@ -97,7 +97,6 @@ def load_fits_array(path: str):
     header = img_hdu.header.copy()
     return data, header, hdul
 
-
 def save_registered(output_path: str, data: np.ndarray, header: fits.Header, rgb):
     """Save registered data into a single-image FITS with updated header."""
     h = header.copy()
@@ -123,7 +122,7 @@ def make_output_name(reduced_path, input_path):
     # return os.path.join(reduced_path, f"{stem}_registered.fits")
     return reduced_path /  f"{stem}_registered.fits"
 
-def register_images(files, reduced_path, ref_index: int = 0, min_matches: int = 3, sigma = 1.5, rgb=False):
+def register_images(files, reduced_path, ref_index: int = 0, max_cp: int = None, min_matches: int = 3, sigma = 1.5, rgb=False):
     """
     Register all images that start with 'prefix'. The image at ref_index is the reference.
     Saves '<basename>_registered.fits' for each non-reference frame.
@@ -160,12 +159,16 @@ def register_images(files, reduced_path, ref_index: int = 0, min_matches: int = 
 
         try:
             # Perform alignment (returns registered image and footprint mask)
-            registered, footprint = aa.register(tgt, ref, detection_sigma=sigma, min_area=min_matches)
+            if max_cp is not None:
+                registered, footprint = aa.register(tgt, ref, max_control_points = max_cp, detection_sigma=sigma, min_area=min_matches)
+            else:
+                registered, footprint = aa.register(tgt, ref, detection_sigma=sigma, min_area=min_matches)
         except aa.MaxIterError as e:
             print(f"\033[91m  FAILED: Max iterations reached for {tgt_path}: {e}\033[0m", file=sys.stderr)
             failures += 1
             tgt_hdul.close()
             continue
+        
         tgt_hdul.close()
 
         out_path = make_output_name(reduced_path, tgt_path)
